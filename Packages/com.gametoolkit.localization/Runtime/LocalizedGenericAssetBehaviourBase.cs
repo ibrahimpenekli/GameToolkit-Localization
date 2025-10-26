@@ -36,19 +36,28 @@ namespace GameToolkit.Localization
             }
 #endif
 
-            if (HasLocalizedValue() && m_PropertyInfo != null)
+            if (!HasLocalizedValue() || m_PropertyInfo == null)
             {
-#if UNITY_EDITOR
-                if (!Application.isPlaying)
-                {
-                    UnityEditor.Undo.RecordObject(m_Component, "Locale value change");
-                }
-#endif
-                m_PropertyInfo.SetValue(m_Component, GetLocalizedValue(), null);
-                return true;
+                return false;
             }
 
-            return false;
+            var localizedValue = GetLocalizedValue();
+            var currentValue = m_PropertyInfo.GetValue(m_Component, null);
+
+            if (AreValuesEqual(currentValue, localizedValue))
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                UnityEditor.Undo.RecordObject(m_Component, "Locale value change");
+            }
+#endif
+
+            m_PropertyInfo.SetValue(m_Component, localizedValue, null);
+            return true;
         }
 
         private void InitializePropertyIfNeeded()
@@ -123,6 +132,28 @@ namespace GameToolkit.Localization
             }
 
             return properties;
+        }
+
+        private static bool AreValuesEqual (object currentValue, object localizedValue)
+        {
+            if (ReferenceEquals(currentValue, localizedValue))
+            {
+                return true;
+            }
+
+            var currentUnityObject = currentValue as UnityEngine.Object;
+            var localizedUnityObject = localizedValue as UnityEngine.Object;
+            if (currentUnityObject != null || localizedUnityObject != null)
+            {
+                return currentUnityObject == localizedUnityObject;
+            }
+
+            if (currentValue is string currentString && localizedValue is string localizedString)
+            {
+                return string.Equals(currentString, localizedString, StringComparison.Ordinal);
+            }
+
+            return currentValue != null && currentValue.Equals(localizedValue);
         }
     }
 }
